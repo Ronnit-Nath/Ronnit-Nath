@@ -4,7 +4,7 @@ Fetch GitHub stats (repos, stars, commits, followers, lines of code)
 and write them to stats.json. Per-repo LOC is cached in cache/ so
 unchanged repos are not re-fetched.
 """
-import hashlib, json, os, sys
+import hashlib, json, os, sys, time
 from pathlib import Path
 import requests
 
@@ -14,14 +14,34 @@ CACHE_FILE = Path('cache') / (hashlib.sha256(USER.encode()).hexdigest() + '.txt'
 GRAPHQL = 'https://api.github.com/graphql'
 HEADERS = {'Authorization': f'bearer {TOKEN}'}
 
+# GitHub's GraphQL endpoint occasionally returns a transient 5xx on long
+# paginated queries. Retry those a few times with backoff instead of
+# failing the whole daily run over a one-off blip.
+RETRY_STATUSES = {500, 502, 503, 504}
+MAX_RETRIES = 4
+
 
 def gql(query, variables=None):
-    r = requests.post(GRAPHQL, json={'query': query, 'variables': variables or {}}, headers=HEADERS)
-    r.raise_for_status()
-    data = r.json()
-    if 'errors' in data:
-        raise Exception(data['errors'])
-    return data['data']
+    last_exc = None
+    for attempt in range(MAX_RETRIES):
+        try:
+            r = requests.post(GRAPHQL, json={'query': query, 'variables': variables or {}}, headers=HEADERS, timeout=60)
+            if r.status_code in RETRY_STATUSES:
+                raise requests.exceptions.HTTPError(f'{r.status_code} Server Error', response=r)
+            r.raise_for_status()
+            data = r.json()
+            if 'errors' in data:
+                raise Exception(data['errors'])
+            return data['data']
+        except (requests.exceptions.HTTPError, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+            last_exc = exc
+            if attempt < MAX_RETRIES - 1:
+                wait = 2 ** attempt
+                print(f'  gql transient error ({exc}); retrying in {wait}s...', file=sys.stderr)
+                time.sleep(wait)
+            else:
+                raise
+    raise last_exc
 
 
 def get_user_id():
@@ -131,6 +151,7 @@ def main():
         total_adds    += adds
         total_dels    += dels
         total_commits += my_commits
+        save_cache(cache)  # persist incrementally so a mid-run failure doesn't lose completed work
 
     save_cache(cache)
 
