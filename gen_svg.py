@@ -301,7 +301,11 @@ art_px_w = sprite_cols * PX
 art_px_h = sprite_rows * PX * 2  # 2 square pixels per character row
 SPRITE_Y = (SVG_H - art_px_h) // 2
 info_x = PAD + art_px_w + GAP
-SVG_W = int(info_x + TOTAL * INFO_CW + PAD * 2)
+# Guard against rows that overflow the assumed TOTAL column count (e.g. a
+# negative "Lines of Code" total adds an extra char for the minus sign) by
+# sizing the canvas off the widest actual row, not just the fixed constant.
+_max_row_cols = max([TOTAL] + [sum(len(t) for t, _ in row) for row in rows if row])
+SVG_W = int(info_x + _max_row_cols * INFO_CW + PAD * 2)
 
 
 # ── Render ───────────────────────────────────────────────
