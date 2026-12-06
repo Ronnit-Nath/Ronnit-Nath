@@ -272,8 +272,8 @@ def blank():
 
 
 rows = [
-    header("ronnit@predator"),
-    kv("OS:", "Windows 11"),
+    header("ronnit@nath"),
+    kv("OS:", "Arch Linux"),
     kv("Role:", "CS Student, AI"),
     kv("IDE:", "VS Code"),
     blank(),
