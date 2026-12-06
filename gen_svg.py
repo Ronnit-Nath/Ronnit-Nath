@@ -273,13 +273,13 @@ def blank():
 
 rows = [
     header("ronnit@nath"),
-    kv("OS:", "Arch Linux"),
+    kv("OS:", "Windows, Linux"),
     kv("Role:", "CS Student, AI"),
     kv("IDE:", "VS Code"),
     blank(),
     section("Contact"),
     kv("LinkedIn:", "Ronnit Nath"),
-    kv("Uni:", "Monash University"),
+    kv("Website:", "ronnitnath.com"),
     kv("GitHub:", "Ronnit-Nath"),
     kv("Email:", "ronnitnath03@gmail.com"),
     blank(),
